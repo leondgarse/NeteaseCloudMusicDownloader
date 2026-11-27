@@ -7,13 +7,7 @@ import netease_rename
 import netease_download_playlist
 from concurrent.futures import ThreadPoolExecutor
 import json
-import unicodedata
-
-
-def normalize_name_key(name):
-    """Keep only alphanumeric chars (including CJK), lowercased, for loose file name comparing."""
-    name = unicodedata.normalize("NFKC", name)
-    return "".join(cc for cc in name if cc.isalnum()).lower()
+from netease_rename import normalize_name_key
 
 
 def find_source_by_normalized_name(source_path, title, artist):

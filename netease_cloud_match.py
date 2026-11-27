@@ -7,8 +7,14 @@ import argparse
 import netease_rename
 
 
+AUDIO_EXTS = (".mp3", ".flac", ".m4a", ".wav", ".ape", ".ogg", ".aac", ".wma")
+
+
 def normalize_name(name):
-    return os.path.splitext(os.path.basename(name))[0].lower().replace(" ", "")
+    # Only strip real audio extensions, avoid cutting titles like "Mr. Blue"
+    if name.lower().endswith(AUDIO_EXTS):
+        name = os.path.splitext(name)[0]
+    return netease_rename.normalize_name_key(name)
 
 
 def netease_get_song_details(song_ids, batch_size=500):

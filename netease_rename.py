@@ -14,6 +14,7 @@ from datetime import datetime
 from time import sleep
 from PIL import Image
 import pickle
+import unicodedata
 
 headers = {
     'Accept': '*/*',
@@ -305,6 +306,14 @@ def generate_target_file_name(dist_path, title, artist, song_format="mp3"):
     dist_name = os.path.join(dist_path, "%s - %s" % (aa, tt)) + "." + song_format
 
     return dist_name
+
+
+def normalize_name_key(name):
+    """Keep only alphanumeric chars (including CJK), lowercased, for loose name matching.
+    Unlike generate_target_file_name, result is not a usable file name, only for comparing names
+    written by other tools with different special char handling."""
+    name = unicodedata.normalize("NFKC", name)
+    return "".join(cc for cc in name if cc.isalnum()).lower()
 
 
 def download_image(pic_url, SAVE_COVER_IAMGE_SIZE=320):
