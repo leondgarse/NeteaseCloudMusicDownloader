@@ -463,6 +463,8 @@ if __name__ == "__main__":
         print("source = %s, dist = %s" % (args.source_path, args.dist_path))
         netease_cache_rename(args.source_path, args.dist_path, args.keep_source)
     else:
+        print(">>>> --song_id_list given, only detect and print song names, source_path / dist_path are not used.")
+        print("     To refresh local files by song id, use: netease_refresh_by_playlist.py <source_path> -S <song ids>")
         song_id_list = [int(ss.replace(",", "")) for ss in args.song_id_list]
         for ss in detect_netease_music_name_list(song_id_list):
             print("    %s: %s - %s" % (ss["song_id"], ss["artist"], ss["title"]))

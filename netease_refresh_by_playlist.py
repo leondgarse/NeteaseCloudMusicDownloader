@@ -7,6 +7,46 @@ import netease_rename
 import netease_download_playlist
 from concurrent.futures import ThreadPoolExecutor
 import json
+import unicodedata
+
+
+def normalize_name_key(name):
+    """Keep only alphanumeric chars (including CJK), lowercased, for loose file name comparing."""
+    name = unicodedata.normalize("NFKC", name)
+    return "".join(cc for cc in name if cc.isalnum()).lower()
+
+
+def find_source_by_normalized_name(source_path, title, artist):
+    title_key = normalize_name_key(title)
+    if len(title_key) == 0:
+        return None
+    full_key = normalize_name_key(artist) + title_key
+    artist_keys = [normalize_name_key(ii) for ii in artist.split(",") if len(normalize_name_key(ii)) > 0]
+
+    full_matches, title_matches = [], []
+    for file_name in os.listdir(source_path):
+        stem = os.path.splitext(file_name)[0]
+        if file_name.startswith(".") or stem == file_name:
+            continue
+        if normalize_name_key(stem) == full_key:
+            full_matches.append(file_name)
+            continue
+        # Title part may also contain " - ", so check every possible split point
+        parts = stem.split(" - ")
+        for split_at in range(1, len(parts)):
+            if normalize_name_key(" - ".join(parts[split_at:])) == title_key:
+                file_artist_key = normalize_name_key(" - ".join(parts[:split_at]))
+                is_artist_match = any(ii in file_artist_key or file_artist_key in ii for ii in artist_keys)
+                title_matches.append((not is_artist_match, len(file_name), file_name))
+                break
+
+    if len(full_matches) > 0:
+        return min(full_matches, key=len)
+    if len(title_matches) > 0:
+        if len(title_matches) > 1:
+            print(f">>>> Found multi title matches {[ii[2] for ii in title_matches]}, prefer artist matched and shortest one")
+        return min(title_matches)[2]
+    return None
 
 
 def netease_refresh_by_songlist_single(song_info, source_path, dist_path, single_download_func, WITH_SIZE_CHECK=False):
@@ -26,7 +66,13 @@ def netease_refresh_by_songlist_single(song_info, source_path, dist_path, single
     # Try finding if other matches by song name
     song_name, song_format = os.path.splitext(os.path.basename(source_path_file).split(" - ")[-1])
     if not os.path.exists(source_path_file):
-        source_path_file = os.path.join(source_path, f"{song_name}.{song_format}")
+        source_path_file = os.path.join(source_path, f"{song_name}{song_format}")
+    if not os.path.exists(source_path_file):
+        # Local files may come from other tools with different special char handling, like ':' / '"' removed,
+        # '!' or '\xa0' kept, or artists truncated. Match by alphanumeric only key instead.
+        matched = find_source_by_normalized_name(source_path, song_info["title"], song_info["artist"])
+        if matched is not None:
+            source_path_file = os.path.join(source_path, matched)
     if not os.path.exists(source_path_file):
         source_song_candidates = [ii for ii in os.listdir(source_path) if song_name in ii]
         if len(source_song_candidates) > 1:
