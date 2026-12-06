@@ -5,7 +5,7 @@ import sys
 import argparse
 import netease_rename
 import netease_download_playlist
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 from netease_rename import normalize_name_key
 
@@ -126,14 +126,21 @@ def netease_refresh_by_songlist(source_path, dist_path, song_list, single_downlo
     refresh_func = lambda song_id: netease_refresh_by_songlist_single(
         song_id, source_path, dist_path, single_download_func, WITH_SIZE_CHECK
     )
-    executor = ThreadPoolExecutor(max_workers=num_workers)
-    rets = executor.map(refresh_func, song_list)
+    total = len(song_list)
+    rets = [None] * total
+    with ThreadPoolExecutor(max_workers=num_workers) as executor:
+        futures = {executor.submit(refresh_func, song_id): idx for idx, song_id in enumerate(song_list)}
+        for cur_id, future in enumerate(as_completed(futures), 1):
+            idx = futures[future]
+            rets[idx] = future.result()
+            song_id = song_list[idx]
+            song_id = song_id.get("id", song_id) if isinstance(song_id, dict) else song_id
+            print(f">>>> processed [{cur_id}/{total}], song_id = {song_id}")
 
+    # Keep the original playlist order in results
     new_downloaded = []
     song_not_found = []
-    total = len(song_list)
-    for cur_id, (ii, song_id) in enumerate(zip(rets, song_list)):
-        print(f">>>> processing [{cur_id}/{total}]")
+    for ii, song_id in zip(rets, song_list):
         if ii[0] == True:
             new_downloaded.append(song_id)
         elif ii[1] == True:
